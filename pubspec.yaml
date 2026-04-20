@@ -1,212 +1,39 @@
-import 'dart:math' as math;
-import 'package:latlong2/latlong.dart';
-import '../models/flight.dart';
+name: xctracker
+description: XC Tracker fuer Paragliding
+version: 1.0.0+1
 
-/// XC-Scoring nach DHV/FAI-Regeln
-/// Unterstützt: Freie Distanz, Strecke & Rückkehr, FAI-Dreieck, Flaches Dreieck
-class XcCalculator {
-  static const _dist = Distance();
+environment:
+  sdk: '>=3.0.0 <4.0.0'
 
-  // FAI-Dreieck: Kürzester Schenkel muss ≥ 28% des Gesamtumfangs sein
-  static const double faiFactor = 0.28;
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
+  flutter_map_cancellable_tile_provider: ^2.0.0
+  geolocator: ^11.0.0
+  sensors_plus: ^4.0.0
+  provider: ^6.1.0
+  path_provider: ^2.1.0
+  http: ^1.2.0
+  web_socket_channel: ^2.4.0
+  share_plus: ^7.2.0
+  intl: ^0.19.0
+  fl_chart: ^0.67.0
+  permission_handler: ^11.3.0
+  wakelock_plus: ^1.2.0
+  audioplayers: ^6.0.0
+  cupertino_icons: ^1.0.6
+  shared_preferences: ^2.2.0
+  uuid: ^4.3.3
+  flutter_blue_plus: ^1.31.15
 
-  // DHV XC Scoring-Faktoren
-  static const double freeDistFactor  = 1.0;
-  static const double outReturnFactor = 1.2;
-  static const double flatTriFactor   = 1.2;
-  static const double faiTriFactor    = 1.4;
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
 
-  /// Berechnet alle XC-Metriken für eine Flug-Punkteliste
-  static XcResult calculate(List<LatLng> track) {
-    if (track.length < 2) return XcResult.empty;
-
-    final freeDist = _calcFreeDistance(track);
-    final outReturn = _calcOutAndReturn(track);
-    final flat = _calcFlatTriangle(track);
-    final fai = _calcFaiTriangle(track);
-
-    // Besten Score finden
-    final scores = {
-      'Freie Distanz':     freeDist * freeDistFactor,
-      'Strecke & Rückkehr': outReturn * outReturnFactor,
-      'Flaches Dreieck':   flat.distance * flatTriFactor,
-      if (fai.isValid) 'FAI-Dreieck': fai.distance * faiTriFactor,
-    };
-
-    String bestType = 'Freie Distanz';
-    double bestScore = 0;
-    scores.forEach((type, score) {
-      if (score > bestScore) {
-        bestScore = score;
-        bestType = type;
-      }
-    });
-
-    return XcResult(
-      freeDistance: freeDist,
-      outAndReturn: outReturn,
-      flatTriangle: flat.distance,
-      faiTriangle: fai.distance,
-      faiValid: fai.isValid,
-      trianglePoints: fai.isValid ? fai.points : flat.points,
-      bestScore: bestScore,
-      bestType: bestType,
-    );
-  }
-
-  /// Freie Distanz: Maximale direkte Distanz zwischen zwei Punkten im Track
-  static double _calcFreeDistance(List<LatLng> track) {
-    if (track.length < 2) return 0;
-
-    double maxDist = 0;
-    // Optimierung: Nur jeden n-ten Punkt prüfen für lange Tracks
-    final step = (track.length / 200).ceil().clamp(1, 10);
-
-    for (int i = 0; i < track.length; i += step) {
-      for (int j = i + step; j < track.length; j += step) {
-        final d = _distKm(track[i], track[j]);
-        if (d > maxDist) maxDist = d;
-      }
-    }
-    return maxDist;
-  }
-
-  /// Strecke & Rückkehr: Maximale Distanz × 2 (Hin + mind. 25% Rückweg)
-  static double _calcOutAndReturn(List<LatLng> track) {
-    if (track.length < 3) return 0;
-
-    double best = 0;
-    final step = (track.length / 100).ceil().clamp(1, 5);
-
-    for (int tp1 = 0; tp1 < track.length - 1; tp1 += step) {
-      for (int tp2 = tp1 + step; tp2 < track.length; tp2 += step) {
-        final legDist = _distKm(track[tp1], track[tp2]);
-        // Rückkehr: mindestens 25% der Gesamtstrecke
-        // Vereinfacht: Wende-Punkt muss weit genug vom Start sein
-        final score = legDist * 2;
-        if (score > best) best = score;
-      }
-    }
-    return best;
-  }
-
-  /// Optimales Dreieck berechnen (flach oder FAI)
-  static _TriangleResult _calcFaiTriangle(List<LatLng> track) {
-    if (track.length < 3) return _TriangleResult.invalid;
-
-    double bestPerimeter = 0;
-    _TriangleResult best = _TriangleResult.invalid;
-
-    // Reduzierte Punkt-Anzahl für Performance
-    final reduced = _reduceTrack(track, maxPoints: 80);
-
-    for (int i = 0; i < reduced.length - 2; i++) {
-      for (int j = i + 1; j < reduced.length - 1; j++) {
-        for (int k = j + 1; k < reduced.length; k++) {
-          final a = _distKm(reduced[i], reduced[j]);
-          final b = _distKm(reduced[j], reduced[k]);
-          final c = _distKm(reduced[k], reduced[i]);
-          final perimeter = a + b + c;
-
-          if (perimeter <= bestPerimeter) continue;
-
-          final minLeg = math.min(a, math.min(b, c));
-          final isFai = minLeg >= perimeter * faiFactor;
-
-          if (isFai) {
-            bestPerimeter = perimeter;
-            best = _TriangleResult(
-              distance: perimeter,
-              isValid: true,
-              isFai: true,
-              points: [reduced[i], reduced[j], reduced[k]],
-            );
-          }
-        }
-      }
-    }
-
-    return best;
-  }
-
-  static _TriangleResult _calcFlatTriangle(List<LatLng> track) {
-    if (track.length < 3) return _TriangleResult.invalid;
-
-    double bestPerimeter = 0;
-    _TriangleResult best = _TriangleResult.invalid;
-    final reduced = _reduceTrack(track, maxPoints: 80);
-
-    for (int i = 0; i < reduced.length - 2; i++) {
-      for (int j = i + 1; j < reduced.length - 1; j++) {
-        for (int k = j + 1; k < reduced.length; k++) {
-          final a = _distKm(reduced[i], reduced[j]);
-          final b = _distKm(reduced[j], reduced[k]);
-          final c = _distKm(reduced[k], reduced[i]);
-          final perimeter = a + b + c;
-
-          if (perimeter > bestPerimeter) {
-            bestPerimeter = perimeter;
-            best = _TriangleResult(
-              distance: perimeter,
-              isValid: true,
-              isFai: false,
-              points: [reduced[i], reduced[j], reduced[k]],
-            );
-          }
-        }
-      }
-    }
-
-    return best;
-  }
-
-  /// Ramer-Douglas-Peucker Algorithmus zur Track-Vereinfachung
-  static List<LatLng> _reduceTrack(List<LatLng> track, {int maxPoints = 100}) {
-    if (track.length <= maxPoints) return track;
-    final step = (track.length / maxPoints).ceil();
-    final result = <LatLng>[];
-    for (int i = 0; i < track.length; i += step) {
-      result.add(track[i]);
-    }
-    if (result.last != track.last) result.add(track.last);
-    return result;
-  }
-
-  static double _distKm(LatLng a, LatLng b) {
-    return _dist(a, b) / 1000.0;
-  }
-
-  /// Berechnet Laufende XC-Statistik (während des Flugs)
-  static Map<String, double> liveStats(List<LatLng> track) {
-    if (track.length < 2) {
-      return {'freeDist': 0, 'directDist': 0};
-    }
-    final launch = track.first;
-    final current = track.last;
-    return {
-      'freeDist': _calcFreeDistance(track),
-      'directDist': _distKm(launch, current),
-    };
-  }
-}
-
-class _TriangleResult {
-  final double distance;
-  final bool isValid;
-  final bool isFai;
-  final List<LatLng> points;
-
-  const _TriangleResult({
-    required this.distance,
-    required this.isValid,
-    required this.isFai,
-    required this.points,
-  });
-
-  static const invalid = _TriangleResult(
-    distance: 0,
-    isValid: false,
-    isFai: false,
-    points: [],
-  );
-}
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sounds/
