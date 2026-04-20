@@ -1,0 +1,34 @@
+name: XCTracker APK bauen
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: APK bauen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code herunterladen
+        uses: actions/checkout@v4
+      - name: Java einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Flutter einrichten
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+      - name: Dependencies installieren
+        run: flutter pub get
+      - name: APK bauen
+        run: flutter build apk --release
+      - name: APK hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: XCTracker-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
