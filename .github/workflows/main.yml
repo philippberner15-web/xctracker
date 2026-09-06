@@ -25,8 +25,10 @@ jobs:
       - name: Flutter einrichten
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
           channel: 'stable'
+          # Keine feste Version pinnen: neuere Abhängigkeiten (z.B.
+          # flutter_blue_plus) brauchen ein aktuelles Flutter-Gradle-Setup,
+          # das ein alter Flutter-Stand nicht mehr mitbringt.
 
       - name: Android-Plattform-Dateien generieren
         # Ergänzt die von Flutter benötigten Android-Plattformdateien
