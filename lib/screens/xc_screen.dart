@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../services/flight_provider.dart';
 import '../models/flight.dart';
+import '../models/xc_result.dart';
 
 class XcScreen extends StatelessWidget {
   const XcScreen({super.key});

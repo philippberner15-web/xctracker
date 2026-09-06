@@ -1,96 +1,66 @@
-import 'dart:async';
-import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart';
-import '../models/flight_point.dart';
+# XCTracker – Setup
 
-class GpsService {
-  StreamController<FlightPoint>? _controller;
-  StreamSubscription<Position>? _positionSub;
-  DateTime? _lastTime;
-  double _lastAlt = 0;
+XCTracker ist eine Flutter-App für Gleitschirm-/Drachenflieger, die den
+Kerngedanken von **igc2kmz** (Flugaufzeichnungen auswerten & visualisieren)
+auf's Handy bringt – plus Live-Aufzeichnung, Variometer und XC-Scoring.
 
-  Stream<FlightPoint>? get stream => _controller?.stream;
+## Funktionsumfang
 
-  /// Startet GPS-Tracking (intern)
-  Future<void> start() async {
-    await _checkPermission();
+- **Live-Tracking**: GPS-Aufzeichnung während des Fluges, Export als IGC-Datei
+- **IGC-Analyse** (Tab "Analyse"): bestehende `.igc`-Dateien importieren,
+  auswerten (Distanz, Höhenprofil, Steig-/Sinkwerte, XC-Score) und als
+  **KMZ** exportieren/teilen (öffnet in Google Earth) – das ist die direkte
+  Entsprechung zu igc2kmz
+- **Variometer**: akustisches/visuelles Vario-Instrument, Thermik-Erkennung
+- **XC-Scoring**: freie Distanz, Strecke & Rückkehr, flaches & FAI-Dreieck
+  (vereinfachte Annäherung an die FAI/DHV-Regeln, siehe
+  `lib/services/xc_calculator.dart`)
+- **Karte**: Live-Track, Lufträume (openAIP), XC-Dreieck
+- **Externe Geräte**: Bluetooth-LE-Anbindung an Skytraxx/BlueFlyVario/Flytec
+  & Co. über NMEA (GGA + LK8EX1)
+- **Live-Tracking-Upload**: periodische Positionsübertragung an einen
+  konfigurierbaren Server (z.B. LiveTrack24 – Payload-Format ggf. anpassen)
 
-    _controller = StreamController<FlightPoint>.broadcast();
+## Projektstruktur
 
-    const settings = LocationSettings(
-      accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 0,    // Jeden Fix verarbeiten
-    );
+```
+lib/
+  main.dart
+  models/          # Flight, FlightPoint, XcResult, Airspace
+  services/        # GPS, BLE, Airspace, XC-Berechnung, IGC-Import/-Export, KMZ
+  screens/         # Karte, Flug, Vario, XC, Analyse, Einstellungen
+android/
+  app/src/main/AndroidManifest.xml   # Berechtigungen (GPS, Bluetooth, ...)
+```
 
-    _positionSub = Geolocator.getPositionStream(locationSettings: settings)
-        .listen(_onPosition, onError: (e) => _controller?.addError(e));
-  }
+Die Android-Plattformdateien (Gradle-Wrapper, `MainActivity.kt`, Icons, ...)
+sind **nicht** eingecheckt – sie werden beim Build automatisch erzeugt
+(siehe unten), damit hier kein von Hand nachgebauter Gradle-Wrapper
+gepflegt werden muss.
 
-  void _onPosition(Position pos) {
-    final now = DateTime.now();
-    double vario = 0;
-    if (_lastTime != null && _lastAlt != 0) {
-      final dt = now.difference(_lastTime!).inMilliseconds / 1000.0;
-      if (dt > 0.1) {
-        vario = (pos.altitude - _lastAlt) / dt;
-        // Clamp unrealistische Werte
-        vario = vario.clamp(-20.0, 20.0);
-      }
-    }
-    _lastTime = now;
-    _lastAlt = pos.altitude;
+## Lokal bauen
 
-    final point = FlightPoint(
-      time: now,
-      position: LatLng(pos.latitude, pos.longitude),
-      altitudeGps: pos.altitude,
-      altitudeBaro: pos.altitude, // Fallback: GPS-Höhe
-      speedMs: pos.speed.clamp(0, 100),
-      heading: pos.heading,
-      vario: vario,
-      accuracy: pos.accuracy,
-      source: 'gps_internal',
-    );
+```bash
+flutter create --platforms=android --org com.xctracker .   # einmalig: Android-Grundgerüst erzeugen
+flutter pub get
+flutter run                                                  # oder: flutter build apk --release
+```
 
-    _controller?.add(point);
-  }
+`flutter create .` überschreibt keine bereits vorhandenen Dateien (z.B.
+unser `AndroidManifest.xml`), sondern ergänzt nur die fehlenden
+Plattformdateien. Der GitHub-Actions-Workflow (`.github/workflows/main.yml`)
+macht genau das automatisch und lädt danach eine fertige APK als Artefakt
+hoch.
 
-  Future<void> stop() async {
-    await _positionSub?.cancel();
-    await _controller?.close();
-    _positionSub = null;
-    _controller = null;
-    _lastTime = null;
-    _lastAlt = 0;
-  }
+## Bekannte Einschränkungen / nächste Schritte
 
-  Future<LatLng?> getCurrentPosition() async {
-    await _checkPermission();
-    try {
-      final pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.best,
-      );
-      return LatLng(pos.latitude, pos.longitude);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _checkPermission() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      throw Exception('GPS ist deaktiviert. Bitte aktiviere GPS in den Einstellungen.');
-    }
-
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        throw Exception('GPS-Berechtigung verweigert.');
-      }
-    }
-    if (permission == LocationPermission.deniedForever) {
-      throw Exception('GPS-Berechtigung dauerhaft verweigert. Bitte in den App-Einstellungen aktivieren.');
-    }
-  }
-}
+- Live-Tracking läuft nur im Vordergrund (kein natives
+  Foreground-Service für Hintergrund-Aufzeichnung implementiert).
+- Der Live-Tracking-Upload nutzt ein generisches HTTP-Format – für einen
+  konkreten Anbieter (LiveTrack24 o.ä.) muss das Payload-Format in
+  `lib/services/live_tracking_service.dart` an dessen echte API angepasst
+  werden.
+- Die XC-Wertung ist eine Näherung (Stichproben-basiert), keine vollständige
+  Online-Contest-Optimierung.
+- Akustische Vario-Alarme sind noch nicht implementiert (dafür bräuchte es
+  z.B. das Paket `audioplayers`).

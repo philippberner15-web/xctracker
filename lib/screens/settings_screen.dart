@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/flight_provider.dart';
-import '../services/external_device_service.dart';
 import 'device_scan_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -159,7 +158,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 12),
                       const Text(
                         'XCTracker ist eine Open-Source Paragliding-App mit GPS-Tracking, '
-                        'Variometer, XC-Scoring (FAI/DHV) und Live-Tracking.\n\n'
+                        'Variometer, XC-Scoring (FAI/DHV), IGC-Import/-Export & KMZ-Export '
+                        'sowie Live-Tracking.\n\n'
                         'Unterstützte externe Geräte: Skytraxx Ultrabip, BlueFlyVario, '
                         'Flytec/Flymaster (via Bluetooth LE / NMEA).',
                         style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.5),

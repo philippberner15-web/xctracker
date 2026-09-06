@@ -3,6 +3,7 @@ import 'map_screen.dart';
 import 'flight_screen.dart';
 import 'vario_screen.dart';
 import 'xc_screen.dart';
+import 'analysis_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
     FlightScreen(),
     VarioScreen(),
     XcScreen(),
+    AnalysisScreen(),
     SettingsScreen(),
   ];
 
@@ -54,6 +56,11 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.route_outlined),
             selectedIcon: Icon(Icons.route),
             label: 'XC',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.upload_file_outlined),
+            selectedIcon: Icon(Icons.upload_file),
+            label: 'Analyse',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
