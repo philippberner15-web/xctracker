@@ -12,7 +12,6 @@ dependencies:
   latlong2: ^0.9.0
   flutter_map_cancellable_tile_provider: ^2.0.0
   geolocator: ^11.0.0
-  sensors_plus: ^4.0.0
   provider: ^6.1.0
   path_provider: ^2.1.0
   http: ^1.2.0
@@ -20,14 +19,12 @@ dependencies:
   share_plus: ^7.2.0
   intl: ^0.19.0
   fl_chart: ^0.67.0
-  permission_handler: ^11.3.0
   wakelock_plus: ^1.2.0
-  audioplayers: ^6.0.0
   cupertino_icons: ^1.0.6
   shared_preferences: ^2.2.0
   uuid: ^4.3.3
   flutter_blue_plus: ^1.31.15
-  file_picker: ^8.0.0
+  file_picker: ^12.0.0
   archive: ^3.4.10
 
 dev_dependencies:

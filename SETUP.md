@@ -62,5 +62,5 @@ hoch.
   werden.
 - Die XC-Wertung ist eine Näherung (Stichproben-basiert), keine vollständige
   Online-Contest-Optimierung.
-- Akustische Vario-Alarme (Paket `audioplayers` ist bereits in der
-  `pubspec.yaml` vorbereitet) sind noch nicht angebunden.
+- Akustische Vario-Alarme sind noch nicht implementiert (dafür bräuchte es
+  z.B. das Paket `audioplayers`).
