@@ -296,4 +296,3 @@ class _AirspaceWarningCard extends StatelessWidget {
     );
   }
 }
-

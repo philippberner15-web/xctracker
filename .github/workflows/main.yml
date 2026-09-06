@@ -1,32 +1,46 @@
 name: XCTracker APK bauen
 
 on:
+  # Automatisch beim Hochladen
   push:
     branches: [ main, master ]
+  # Oder manuell per Klick
   workflow_dispatch:
 
 jobs:
   build:
     name: APK bauen
     runs-on: ubuntu-latest
+
     steps:
       - name: Code herunterladen
         uses: actions/checkout@v4
+
       - name: Java einrichten
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
       - name: Flutter einrichten
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
           channel: 'stable'
+
+      - name: Android-Plattform-Dateien generieren
+        # Ergänzt die von Flutter benötigten Android-Plattformdateien
+        # (Gradle-Wrapper, MainActivity, Icons, ...), ohne bestehende
+        # Dateien wie unser AndroidManifest.xml zu überschreiben.
+        run: flutter create --platforms=android --org com.xctracker .
+
       - name: Dependencies installieren
         run: flutter pub get
+
       - name: APK bauen
         run: flutter build apk --release
-      - name: APK hochladen
+
+      - name: APK hochladen (zum Download)
         uses: actions/upload-artifact@v4
         with:
           name: XCTracker-APK

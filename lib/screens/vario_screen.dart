@@ -166,7 +166,7 @@ class _VarioPainter extends CustomPainter {
 
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
-      math.pi * 0.75,  // Startwinkel (unten links)
+      math.pi * 0.75, // Startwinkel (unten links)
       sweepAngle,
       false,
       paint,
@@ -341,4 +341,3 @@ class _ThermikAnalysis extends StatelessWidget {
     );
   }
 }
-
